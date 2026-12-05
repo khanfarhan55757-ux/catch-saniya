@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Run Saniya Run: Jaipur vs Lucknow</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body { overflow: hidden; background: #0B1726; font-family: 'Segoe UI', sans-serif; color: #fff; touch-action: none; }
+    #gameCanvas { display: block; width: 100vw; height: 100vh; }
+
+    /* Top HUD */
+    #hud {
+      position: fixed; top: 0; left: 0; width: 100%; padding: 14px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 10;
+    }
+    .badge {
+      background: rgba(11, 23, 38, 0.88); border: 1.5px solid #C8A45D;
+      padding: 8px 12px; border-radius: 12px; backdrop-filter: blur(6px);
+    }
+    .badge h3 { font-size: 10px; color: #F5C76A; text-transform: uppercase; letter-spacing: 1px; }
+    .badge p { font-size: 15px; font-weight: 800; color: #fff; }
+
+    /* Danger Meter */
+    #dangerBox {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
+      width: 84%; max-width: 360px; background: rgba(11, 23, 38, 0.88);
+      border: 1.5px solid #ff4d6d; border-radius: 20px; padding: 6px 12px;
+      z-index: 10; pointer-events: none; text-align: center;
+    }
+    #dangerText { font-size: 12px; font-weight: 700; color: #ff8fa3; }
+    #cityTag {
+      position: fixed; top: 112px; left: 50%; transform: translateX(-50%);
+      background: linear-gradient(90deg, #ff4d6d, #C8A45D); color: #0B1726;
+      padding: 4px 14px; border-radius: 15px; font-size: 12px; font-weight: 900;
+      z-index: 10; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+
+    /* Slap Effect Text */
+    #slapText {
+      position: fixed; top: 42%; left: 50%; transform: translate(-50%, -50%) scale(0);
+      font-size: 54px; font-weight: 900; color: #F5C76A;
+      text-shadow: 0 0 25px #ff2e63, 3px 3px 0 #000;
+      z-index: 25; pointer-events: none; transition: transform 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+    #slapText.show { transform: translate(-50%, -50%) scale(1.15) rotate(-8deg); }
+
+    /* Overlays */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(11, 23, 38, 0.92);
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; padding: 24px; z-index: 20; backdrop-filter: blur(8px);
+    }
+    .card {
+      background: #171B24; border: 2px solid #C8A45D; border-radius: 20px;
+      padding: 26px 20px; max-width: 380px; width: 100%;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.75);
+    }
+    .card h1 { font-size: 23px; color: #F5C76A; margin-bottom: 8px; }
+    .card p { font-size: 14px; color: #e2e8f0; line-height: 1.5; margin-bottom: 16px; }
+    .controls-hint {
+      background: rgba(255, 77, 109, 0.14); border: 1px dashed #ff4d6d;
+      border-radius: 12px; padding: 10px; font-size: 12px; color: #ffb3c1; margin-bottom: 18px;
+    }
+    .btn {
+      background: linear-gradient(135deg, #C8A45D, #F5C76A); color: #0B1726;
+      border: none; padding: 14px 24px; font-size: 16px; font-weight: 800;
+      border-radius: 14px; cursor: pointer; width: 100%;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div id="hud">
+    <div class="badge">
+      <h3>You (Runner)</h3>
+      <p>💃 Saniya (Jaipur)</p>
+    </div>
+    <div class="badge">
+      <h3>Score</h3>
+      <p><span id="scoreVal">0</span> m</p>
+    </div>
+  </div>
+
+  <div id="dangerBox">
+    <div id="dangerText">⚠️ Peeche Farhan (Lucknow) bhaag raha hai! Phansi toh padega thappad! 👋</div>
+  </div>
+
+  <div id="cityTag">🏰 Pink City Jaipur ➔ Nawabi Lucknow 🕌</div>
+  <div id="slapText">👋 TAPAAK!! 💥</div>
+
+  <!-- Start Screen -->
+  <div id="startScreen" class="overlay">
+    <div class="card">
+      <h1>💃 Bhaag Saniya Bhaag! 🏃‍♂️</h1>
+      <p><b>Jaipur</b> se lekar <b>Lucknow</b> tak ki daud! Peeche <b>Farhan</b> laga hai—agar kisi obstacle mein phansi, toh Farhan pakad ke ek pyara sa <b>SLAP 👋</b> lagayega!</p>
+      <div class="controls-hint">
+        👈👉 <b>Swipe Left / Right</b> : Lane Badlo<br>
+        👆 <b>Swipe Up</b> : Jump &nbsp;|&nbsp; 👇 <b>Swipe Down</b> : Slide
+      </div>
+      <button class="btn" onclick="startGame()">Bhaagna Shuru Karo Saniya! 🚀</button>
+    </div>
+  </div>
+
+  <!-- Caught & Slapped Screen -->
+  <div id="caughtScreen" class="overlay hidden">
+    <div class="card">
+      <h1>👋 Pakdi Gayi Saniya! 😂</h1>
+      <p id="caughtMsg">Obstacle mein phans gayi na? Farhan (Lucknow) ne pakad ke laga diya ek <b>TAPAAK! 👋</b><br><br><i>"Jaipur ki sherani Lucknow ke Nawab se nahi bach sakti!"</i></p>
+      <button class="btn" onclick="startGame()">Phir Se Bhaago 🔄</button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0B1726);
+    scene.fog = new THREE.FogExp2(0x0B1726, 0.02);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 130);
+    camera.position.set(0, 4.6, 8.2);
+    camera.lookAt(0, 1.5, -5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    // Lights
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const dirLight = new THREE.DirectionalLight(0xF5C76A, 1.1);
+    dirLight.position.set(6, 16, 10);
+    scene.add(dirLight);
+
+    // Track
+    const LANES = [-2.4, 0, 2.4];
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.6, 240),
+      new THREE.MeshStandardMaterial({ color: 0x171B24, roughness: 0.85 })
+    );
+    road.rotation.x = -Math.PI / 2;
+    road.position.z = -90;
+    scene.add(road);
+
+    [-1.2, 1.2].forEach(x => {
+      const line = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.12, 240),
+        new THREE.MeshBasicMaterial({ color: 0xC8A45D })
+      );
+      line.rotation.x = -Math.PI / 2;
+      line.position.set(x, 0.02, -90);
+      scene.add(line);
+    });
+
+    // Build Jaipur (Hawa Mahal Pink Arch) & Lucknow (Rumi Darwaza Gold Gate) Landmarks
+    const landmarks = [];
+    function createLandmark(type, zPos) {
+      const group = new THREE.Group();
+      if (type === 'jaipur') {
+        // Pink Hawa Mahal style facade on left & right
+        const pinkMat = new THREE.MeshStandardMaterial({ color: 0xff6b8b });
+        const wallL = new THREE.Mesh(new THREE.BoxGeometry(2.5, 6.5, 2.5), pinkMat);
+        wallL.position.set(-6.2, 3.25, 0);
+        const wallR = new THREE.Mesh(new THREE.BoxGeometry(2.5, 6.5, 2.5), pinkMat);
+        wallR.position.set(6.2, 3.25, 0);
+        // Pink Banner Bridge
+        const topBridge = new THREE.Mesh(new THREE.BoxGeometry(14, 1.2, 1.2), pinkMat);
+        topBridge.position.set(0, 7.2, 0);
+        group.add(wallL, wallR, topBridge);
+      } else {
+        // Lucknow Rumi Darwaza Golden Gate
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xC8A45D });
+        const pillarL = new THREE.Mesh(new THREE.BoxGeometry(2.2, 7.2, 2.2), goldMat);
+        pillarL.position.set(-6.0, 3.6, 0);
+        const pillarR = new THREE.Mesh(new THREE.BoxGeometry(2.2, 7.2, 2.2), goldMat);
+        pillarR.position.set(6.0, 3.6, 0);
+        const dome = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.5, 8), goldMat);
+        dome.position.set(0, 8.2, 0);
+        const arch = new THREE.Mesh(new THREE.BoxGeometry(13.5, 1.3, 1.4), goldMat);
+        arch.position.set(0, 6.8, 0);
+        group.add(pillarL, pillarR, arch, dome);
+      }
+      group.position.z = zPos;
+      scene.add(group);
+      landmarks.push({ group, type });
+    }
+
+    for (let i = 0; i < 8; i++) {
+      createLandmark(i % 2 === 0 ? 'jaipur' : 'lucknow', -i * 28 - 15);
+    }
+
+    // Articulated 3D Character Builder
+    function createRunner(shirtColor, pantsColor, hairColor, isGirl) {
+      const group = new THREE.Group();
+      const torso = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 1.0, 0.45),
+        new THREE.MeshStandardMaterial({ color: shirtColor })
+      );
+      torso.position.y = 1.45;
+      group.add(torso);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xffdbac })
+      );
+      head.position.y = 2.25;
+      group.add(head);
+
+      const hair = new THREE.Mesh(
+        new THREE.SphereGeometry(0.34, 16, 16),
+        new THREE.MeshStandardMaterial({ color: hairColor })
+      );
+      hair.position.set(0, 2.32, -0.05);
+      group.add(hair);
+
+      let ponytail = null;
+      if (isGirl) {
+        ponytail = new THREE.Mesh(
+          new THREE.ConeGeometry(0.16, 0.65, 10),
+          new THREE.MeshStandardMaterial({ color: hairColor })
+        );
+        ponytail.position.set(0, 2.15, 0.35);
+        ponytail.rotation.x = 0.6;
+        group.add(ponytail);
+      }
+
+      const legMat = new THREE.MeshStandardMaterial({ color: pantsColor });
+      const armMat = new THREE.MeshStandardMaterial({ color: shirtColor });
+
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.9, 0.28), legMat);
+      leftLeg.position.set(-0.2, 0.5, 0);
+      group.add(leftLeg);
+
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.9, 0.28), legMat);
+      rightLeg.position.set(0.2, 0.5, 0);
+      group.add(rightLeg);
+
+      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.8, 0.22), armMat);
+      leftArm.position.set(-0.52, 1.45, 0);
+      group.add(leftArm);
+
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.8, 0.22), armMat);
+      rightArm.position.set(0.52, 1.45, 0);
+      group.add(rightArm);
+
+      return { group, leftLeg, rightLeg, leftArm, rightArm, ponytail };
+    }
+
+    // Saniya is in Front (Player), Farhan is Behind (NPC Chaser)
+    const saniya = createRunner(0xff2e63, 0xf8fafc, 0x1a1a1a, true);
+    saniya.group.position.set(0, 0, 0);
+    scene.add(saniya.group);
+
+    const farhan = createRunner(0x1e90ff, 0x111827, 0x111111, false);
+    farhan.group.position.set(0, 0, 3.8); // Visible right behind Saniya!
+    scene.add(farhan.group);
+
+    // State
+    let state = 'idle'; // 'playing', 'catching', 'over'
+    let currentLane = 1;
+    let speed = 0.36;
+    let score = 0;
+    let vy = 0;
+    let isJumping = false;
+    let isSliding = false;
+    let slideTimer = 0;
+    let runCycle = 0;
+    let obstacles = [];
+    let spawnTimer = 0;
+    let slapAnimTimer = 0;
+
+    function startGame() {
+      obstacles.forEach(o => scene.remove(o.mesh));
+      obstacles = [];
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('caughtScreen').classList.add('hidden');
+      document.getElementById('slapText').classList.remove('show');
+
+      currentLane = 1;
+      speed = 0.36;
+      score = 0;
+      vy = 0;
+      isJumping = false;
+      isSliding = false;
+      saniya.group.position.set(0, 0, 0);
+      saniya.group.scale.y = 1;
+      saniya.group.rotation.z = 0;
+      farhan.group.position.set(0, 0, 3.8);
+      farhan.rightArm.rotation.x = 0;
+      state = 'playing';
+    }
+
+    // Swipe & Keyboard for Saniya
+    let tx = 0, ty = 0;
+    window.addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+    window.addEventListener('touchend', e => {
+      if (state !== 'playing') return;
+      const dx = e.changedTouches[0].clientX - tx;
+      const dy = e.changedTouches[0].clientY - ty;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        if (dx > 25 && currentLane < 2) currentLane++;
+        else if (dx < -25 && currentLane > 0) currentLane--;
+      } else {
+        if (dy < -25) jump();
+        else if (dy > 25) slide();
+      }
+    }, { passive: true });
+
+    window.addEventListener('keydown', e => {
+      if (state !== 'playing') return;
+      if ((e.key === 'ArrowLeft' || e.key === 'a') && currentLane > 0) currentLane--;
+      if ((e.key === 'ArrowRight' || e.key === 'd') && currentLane < 2) currentLane++;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') jump();
+      if (e.key === 'ArrowDown' || e.key === 's') slide();
+    });
+
+    function jump() {
+      if (!isJumping) {
+        isJumping = true; isSliding = false;
+        saniya.group.scale.y = 1; vy = 0.33;
+      }
+    }
+
+    function slide() {
+      if (!isJumping) {
+        isSliding = true; slideTimer = 28;
+        saniya.group.scale.y = 0.5;
+      }
+    }
+
+    function spawnObstacle() {
+      const laneIdx = Math.floor(Math.random() * 3);
+      const isHigh = Math.random() < 0.38;
+      // Jaipur Pink Rickshaw / Lucknowi Barricade
+      const color = isHigh ? 0xC8A45D : 0xff4d6d;
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, isHigh ? 1.2 : 1.1, 0.85),
+        new THREE.MeshStandardMaterial({ color })
+      );
+      mesh.position.set(LANES[laneIdx], isHigh ? 1.85 : 0.55, -85);
+      scene.add(mesh);
+      obstacles.push({ mesh, lane: laneIdx, isHigh });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (state === 'playing') {
+        runCycle += 0.28;
+        speed += 0.0001;
+        score += speed * 1.5;
+        document.getElementById('scoreVal').innerText = Math.floor(score);
+
+        // Animate Saniya & Farhan running
+        [saniya, farhan].forEach((c, idx) => {
+          const off = idx * 1.2;
+          c.leftLeg.rotation.x = Math.sin(runCycle + off) * 0.9;
+          c.rightLeg.rotation.x = -Math.sin(runCycle + off) * 0.9;
+          c.leftArm.rotation.x = -Math.sin(runCycle + off) * 0.8;
+          c.rightArm.rotation.x = Math.sin(runCycle + off) * 0.8;
+          if (c.ponytail) c.ponytail.rotation.z = Math.sin(runCycle * 2) * 0.25;
+        });
+
+        // Saniya Lane & Jump/Slide
+        saniya.group.position.x += (LANES[currentLane] - saniya.group.position.x) * 0.22;
+        if (isJumping) {
+          saniya.group.position.y += vy; vy -= 0.018;
+          if (saniya.group.position.y <= 0) { saniya.group.position.y = 0; isJumping = false; }
+        }
+        if (isSliding) {
+          slideTimer--;
+          if (slideTimer <= 0) { isSliding = false; saniya.group.scale.y = 1; }
+        }
+
+        // Farhan (NPC) shadows Saniya's lane right behind her!
+        farhan.group.position.x += (saniya.group.position.x - farhan.group.position.x) * 0.14;
+        farhan.group.position.z = 3.6 + Math.sin(runCycle * 0.5) * 0.35;
+
+        // Scroll Jaipur & Lucknow Landmarks
+        landmarks.forEach(lm => {
+          lm.group.position.z += speed;
+          if (lm.group.position.z > 15) {
+            lm.group.position.z -= 224;
+          }
+          if (Math.abs(lm.group.position.z) < 8) {
+            document.getElementById('cityTag').innerText =
+              lm.type === 'jaipur' ? '🏰 Crossing: Pink City JAIPUR!' : '🕌 Crossing: Nawabi LUCKNOW!';
+          }
+        });
+
+        // Obstacles
+        spawnTimer++;
+        if (spawnTimer > 38) { spawnObstacle(); spawnTimer = 0; }
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const o = obstacles[i];
+          o.mesh.position.z += speed;
+
+          // Check if Saniya hits obstacle
+          if (Math.abs(o.mesh.position.z - saniya.group.position.z) < 0.85 && o.lane === currentLane) {
+            const clearedJump = !o.isHigh && saniya.group.position.y > 0.95;
+            const clearedSlide = o.isHigh && isSliding;
+            if (!clearedJump && !clearedSlide) {
+              // Saniya got stuck! Trigger Farhan Catch & Slap sequence
+              state = 'catching';
+              slapAnimTimer = 0;
+              saniya.group.scale.y = 1;
+              saniya.group.position.y = 0;
+            }
+          }
+          if (o.mesh.position.z > 12) { scene.remove(o.mesh); obstacles.splice(i, 1); }
+        }
+      }
+
+      // Catch & Slap Cutscene when Saniya crashes!
+      if (state === 'catching') {
+        slapAnimTimer++;
+        // Farhan rushes right up next to Saniya
+        farhan.group.position.x += (saniya.group.position.x + 0.65 - farhan.group.position.x) * 0.2;
+        farhan.group.position.z += (saniya.group.position.z + 0.4 - farhan.group.position.z) * 0.2;
+
+        // Swing Farhan's right arm for the playful slap!
+        if (slapAnimTimer === 18) {
+          farhan.rightArm.rotation.x = -2.2;
+          farhan.rightArm.rotation.z = 0.8;
+          document.getElementById('slapText').classList.add('show');
+          saniya.group.rotation.z = 0.35; // Saniya tilts from slap!
+        }
+
+        if (slapAnimTimer > 55) {
+          state = 'over';
+          document.getElementById('caughtMsg').innerHTML =
+            `Saniya <b>${Math.floor(score)}m</b> bhaagne ke baad obstacle mein phans gayi!<br><br>Farhan (Lucknow) ne peeche se pakad kar ek pyara sa <b>TAPAAK! 👋</b> lagaya aur bola:<br><i>"Jaipur se bhaag kar kahan jaogi? Pakdi gayi na! 😂❤️"</i>`;
+          document.getElementById('caughtScreen').classList.remove('hidden');
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
